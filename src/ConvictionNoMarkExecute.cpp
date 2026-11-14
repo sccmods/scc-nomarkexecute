@@ -12,6 +12,7 @@
 // CanMark calls with force != 0, so the player still cannot mark or execute).
 // HideMarkCounters=1 removes the HUD mark counters (chevrons) whenever Mark & Execute is blocked:
 // slot +0x78 (MaxMarks) returns 0 to the FlashHudMarkerManager code only.
+// Marks left over when Mark & Execute becomes blocked are cleared from the manager's Tick (slot +0x6C).
 //
 // It overrides other mods and cheats that turn Mark & Execute on:
 //   * The UEPLMarkManager vtable slots below point to this plugin's gates, so code patches inside
@@ -417,9 +418,17 @@ using CanMarkFn = int(__fastcall*)(void*, void*, void*, int, int*);
 enum { P_FindMarkTarget, P_TryMark, P_CanExecute, P_IsExecuteAvailable, P_Execute, P_AddMark, P_CanMark, P_COUNT };
 void* g_orig[P_COUNT];  // trampolines into the vanilla code
 
+// The FlashHudMarkerManager code (per rendered frame, this PC only). Its calls never scan.
+constexpr DWORD HUD_MarkersBegin = 0x00D96000, HUD_MarkersEnd = 0x00D99000;
+bool FromHud(void* ret) {
+    DWORD from = reinterpret_cast<DWORD>(ret);
+    return from >= HUD_MarkersBegin && from < HUD_MarkersEnd;
+}
+
 void* __fastcall Gate_FindMarkTarget(void* self, void* edx, int a, int b) {
-    return Allowed(self, false) ? reinterpret_cast<FindMarkTargetFn>(g_orig[P_FindMarkTarget])(self, edx, a, b)
-                                : nullptr;
+    return Allowed(self, false, !FromHud(_ReturnAddress()))
+               ? reinterpret_cast<FindMarkTargetFn>(g_orig[P_FindMarkTarget])(self, edx, a, b)
+               : nullptr;
 }
 int __fastcall Gate_TryMark(void* self, void* edx) {
     return Allowed(self, false) ? reinterpret_cast<NoArgFn>(g_orig[P_TryMark])(self, edx) : 0;
@@ -427,8 +436,11 @@ int __fastcall Gate_TryMark(void* self, void* edx) {
 int __fastcall Gate_CanExecute(void* self, void* edx) {
     return Allowed(self, false) ? reinterpret_cast<NoArgFn>(g_orig[P_CanExecute])(self, edx) : 0;
 }
+// Also polled by the HUD (0xD97EC9, 0xD983ED, 0xD983FA, 0xD98807).
 int __fastcall Gate_IsExecuteAvailable(void* self, void* edx) {
-    return Allowed(self, false) ? reinterpret_cast<NoArgFn>(g_orig[P_IsExecuteAvailable])(self, edx) : 0;
+    return Allowed(self, false, !FromHud(_ReturnAddress()))
+               ? reinterpret_cast<NoArgFn>(g_orig[P_IsExecuteAvailable])(self, edx)
+               : 0;
 }
 int __fastcall Gate_Execute(void* self, void* edx, int a) {
     return Allowed(self, false) ? reinterpret_cast<ExecuteFn>(g_orig[P_Execute])(self, edx, a) : 0;
@@ -463,6 +475,31 @@ void __fastcall Track_RetriStop(void* self, void* edx) {
     reinterpret_cast<RetriStopFn>(FN_RetriStop)(self, edx);
 }
 
+// Leftover marks: marks made while Mark & Execute was allowed (an exempt sequence, or DisableMarkExecute=0
+// before a reload) can be neither executed nor removed once it is blocked. The manager's Tick (slot +0x6C,
+// 0x776167, thiscall(float dt), ret 4; called from the controller tick 0x575B97, so at the same sim point on
+// both co-op PCs) clears them with ClearAllMarks (0x7759DD, thiscall, no args; also slot +0x110) when the
+// manager is blocked even for scripted marks. Retribution's own Stop already clears them.
+constexpr DWORD FN_Tick = 0x00776167, FN_ClearAllMarks = 0x007759DD;
+constexpr DWORD MM_MarkCount = 0x30;
+bool g_tickOn = false;
+using TickFn = void(__fastcall*)(void*, void*, float);
+
+void __fastcall Track_Tick(void* self, void* edx, float dt) {
+    if (g_disableOn && self) {
+        int n = 0;
+        __try {
+            n = *reinterpret_cast<int*>(static_cast<BYTE*>(self) + MM_MarkCount);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+        }
+        if (n > 0 && !Allowed(self, true)) {
+            Log("Mark & Execute blocked: %d leftover mark(s) cleared (manager %p)", n, self);
+            reinterpret_cast<void(__fastcall*)(void*, void*)>(FN_ClearAllMarks)(self, nullptr);
+        }
+    }
+    reinterpret_cast<TickFn>(FN_Tick)(self, edx, dt);
+}
+
 // HUD mark counters (the chevrons above the weapon panel). FlashHudMarkerManager polls MaxMarks
 // (+0x78) every tick (0xD97E96) and, when it changes, rebuilds the counters (0xD9771A: hides all nine
 // HudMarkCounter clips, then shows 1..MaxMarks). Its other users of the count (0xD980F7) are in the
@@ -471,14 +508,12 @@ void __fastcall Track_RetriStop(void* self, void* edx) {
 // (CanMark's free-slot check, script jobs) still gets the real value. The vanilla function 0x49B211 is
 // shared with the UEMarkManager vtable, so only the slot is changed, never the entry.
 constexpr DWORD FN_MaxMarks = 0x0049B211;
-constexpr DWORD HUD_MarkersBegin = 0x00D96000, HUD_MarkersEnd = 0x00D99000;
 bool g_hideCounters = true;
 bool g_lastHidden = false;  // for logging transitions
 using MaxMarksFn = int(__fastcall*)(void*, void*);
 
 int __fastcall Gate_MaxMarks(void* self, void* edx) {
-    DWORD from = reinterpret_cast<DWORD>(_ReturnAddress());
-    if (g_hideCounters && from >= HUD_MarkersBegin && from < HUD_MarkersEnd) {
+    if (g_hideCounters && FromHud(_ReturnAddress())) {
         bool hide = !Allowed(self, false, false);
         if (hide != g_lastHidden) {
             g_lastHidden = hide;
@@ -501,6 +536,7 @@ SlotHook g_slotHooks[] = {
     {"StartRetribution", 0x100, FN_RetriStart, "53 56 57 33 FF 39 7C 24 10 8B", (void*)&Track_RetriStart, nullptr},
     {"StopRetribution", 0x104, FN_RetriStop, "F3 0F 10 05 50 91 00 01 56 8B", (void*)&Track_RetriStop, nullptr},
     {"MaxMarks (HUD counters)", 0x078, FN_MaxMarks, "8B 41 40 03 41 3C C3", (void*)&Gate_MaxMarks, &g_hideCounters},
+    {"Tick (leftover marks)", 0x06C, FN_Tick, "55 8B EC 83 EC 14 53 56 8B D9 F6 43 54 01", (void*)&Track_Tick, &g_tickOn},
 };
 
 struct Patch {
@@ -673,6 +709,11 @@ bool RetriOk() {
 // Parts that fail their checks stay off for the session.
 void ApplyOptions() {
     if (g_hideCounters && !CountersOk()) g_hideCounters = false;
+    // The Tick wrapper stays on once written (it runs the vanilla Tick).
+    if (!g_tickOn) {
+        g_tickOn = CheckBytes(FN_Tick, "55 8B EC 83 EC 14 53 56 8B D9 F6 43 54 01");
+        if (!g_tickOn) Log("Tick: unexpected bytes at %08lX; leftover marks are not cleared", FN_Tick);
+    }
     // Once on, the retribution trackers stay hooked (they always run the vanilla function);
     // InRetribution reads AllowRetribution.
     if (g_allowRetribution && !g_slotHooksOn) {
