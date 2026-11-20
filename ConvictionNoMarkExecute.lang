@@ -2,16 +2,16 @@
 # One group per English text (en=...), then each language. check-ini lists what is missing.
 
 en=NO MARK & EXECUTE
-fr=SANS MARQUER ET EXÉCUTER
-it=SENZA MARCA ED ESEGUI
-de=KEIN MARKIEREN & AUSSCHALTEN
+fr=SANS MARQUAGE
+it=NO MARCA ED ESEGUI
+de=KEIN MARKIEREN
 es=SIN MARCAR Y EJECUTAR
 nb=INGEN MARK & EXECUTE
-nl=GEEN MARKEREN EN AFMAKEN
-sv=INGEN MARKERA & AVRÄTTA
+nl=GEEN MARKEREN
+sv=INGEN MARKERING
 da=INGEN MARK & EXECUTE
-ru=БЕЗ «ОТМЕТИТЬ И УНИЧТОЖИТЬ»
-uk=БЕЗ «ПОЗНАЧИТИ Й ЗНИЩИТИ»
+ru=БЕЗ МЕТОК
+uk=БЕЗ ПОЗНАЧОК
 zh=禁用标记处决
 ar=بلا حدد ونفذ
 
