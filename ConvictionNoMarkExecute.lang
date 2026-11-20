@@ -13,7 +13,6 @@ da=INGEN MARK & EXECUTE
 ru=БЕЗ МЕТОК
 uk=БЕЗ ПОЗНАЧОК
 zh=禁用标记处决
-ar=بلا حدد ونفذ
 
 en=Removes Mark & Execute.
 fr=Supprime Marquer et Exécuter.
@@ -27,7 +26,6 @@ da=Fjerner Mark & Execute.
 ru=Убирает режим «Отметить и уничтожить».
 uk=Прибирає режим «Позначити й знищити».
 zh=移除标记处决。
-ar=يزيل حدد ونفذ.
 
 en=DISABLE MARK EXECUTE
 fr=DÉSACTIVER MARQUER ET EXÉCUTER
@@ -41,7 +39,6 @@ da=DEAKTIVÉR MARK & EXECUTE
 ru=ОТКЛЮЧИТЬ «ОТМЕТИТЬ И УНИЧТОЖИТЬ»
 uk=ВИМКНУТИ «ПОЗНАЧИТИ Й ЗНИЩИТИ»
 zh=禁用标记处决
-ar=تعطيل حدد ونفذ
 
 en=Turns off Mark & Execute.
 fr=Désactive Marquer et Exécuter.
@@ -55,7 +52,6 @@ da=Slår Mark & Execute fra.
 ru=Отключает «Отметить и уничтожить».
 uk=Вимикає «Позначити й знищити».
 zh=关闭标记处决。
-ar=يوقف حدد ونفذ.
 
 en=ALLOW IN RAGE SECTIONS
 fr=AUTORISER EN PHASE DE RAGE
@@ -69,7 +65,6 @@ da=TILLAD I RASERISCENER
 ru=РАЗРЕШИТЬ В СЦЕНАХ ЯРОСТИ
 uk=ДОЗВОЛИТИ У СЦЕНАХ ЛЮТІ
 zh=暴怒场景中允许
-ar=السماح في مشاهد الغضب
 
 en=Mark & Execute still works in the story's rage scenes.
 fr=Marquer et Exécuter fonctionne encore dans les scènes de rage de l'histoire.
@@ -83,7 +78,6 @@ da=Mark & Execute virker stadig i historiens raseriscener.
 ru=«Отметить и уничтожить» работает в сюжетных сценах ярости.
 uk=«Позначити й знищити» працює і в сюжетних сценах люті.
 zh=剧情中的暴怒场景仍可使用标记处决。
-ar=يبقى حدد ونفذ متاحا في مشاهد الغضب في القصة.
 
 en=MONUMENT SPOTTER MARKS
 fr=MARQUES DES GUETTEURS (MONUMENT)
@@ -97,7 +91,6 @@ da=SPOTTERMÆRKER VED MONUMENT
 ru=МЕТКИ НАВОДЧИКОВ У МОНУМЕНТА
 uk=ПОЗНАЧКИ СПОСТЕРІГАЧІВ НА МОНУМЕНТІ
 zh=纪念碑观察员标记
-ar=تحديد مراقبي النصب
 
 en=Washington Monument mission still marks the spotters.
 fr=La mission du Monument de Washington marque toujours les guetteurs.
@@ -111,7 +104,6 @@ da=Missionen ved Washington Monument markerer stadig spotterne.
 ru=В миссии «Монумент Вашингтона» наводчики по-прежнему отмечаются.
 uk=У місії «Монумент Вашингтона» спостерігачі все одно позначаються.
 zh=华盛顿纪念碑任务中仍会标记观察员。
-ar=مهمة نصب واشنطن التذكاري تبقي تحديد المراقبين.
 
 en=HIDE MARK ICONS
 fr=MASQUER ICÔNES DE MARQUE
@@ -125,7 +117,6 @@ da=SKJUL MARKERINGSIKONER
 ru=СКРЫТЬ ЗНАЧКИ МЕТОК
 uk=СХОВАТИ ІКОНКИ ПОЗНАЧОК
 zh=隐藏标记图标
-ar=إخفاء رموز التحديد
 
 en=Hides the unused mark icons above your weapon.
 fr=Masque les icônes de marque inutilisées au-dessus de votre arme.
@@ -139,4 +130,3 @@ da=Skjuler de ubrugte markeringsikoner over dit våben.
 ru=Скрывает неиспользуемые значки меток над оружием.
 uk=Ховає невикористані іконки позначок над зброєю.
 zh=隐藏武器上方未使用的标记图标。
-ar=يخفي رموز التحديد غير المستخدمة فوق سلاحك.
