@@ -1,4 +1,5 @@
-// ConvictionNoMarkExecute - Ultimate ASI Loader plugin for Splinter Cell: Conviction (PC, Conviction_game.exe 1.04).
+// ConvictionNoMarkExecute - Ultimate ASI Loader plugin for Splinter Cell: Conviction (PC, Conviction_game.exe retail
+// 1.04 and the Ubisoft Connect 2015 build; addresses in the comments below are retail).
 //
 // DisableMarkExecute=1 turns Mark & Execute off: nothing can be marked (no target highlight, no mark
 // added, scripted marks refused) and no execution can start, whatever the execution tokens say.
@@ -60,13 +61,19 @@ using scc::Log;
 
 namespace {
 
-constexpr DWORD VT_PLMarkManager = 0x010A9A9C;
-constexpr DWORD FN_SeqStart = 0x00AD1819;
-constexpr DWORD FN_FNameCtor = 0x00458F10;
+// scc::VA(retail 1.04, Ubisoft Connect 2015): the running build's address, 0 on any other build.
+// ByBuild: the same for expected bytes that differ between the builds (absolute addresses inside them).
+const char* ByBuild(const char* retail, const char* ubi) {
+    return scc::GameBuild() == scc::BUILD_UBI2015 ? ubi : retail;
+}
+
+const DWORD VT_PLMarkManager = scc::VA(0x010A9A9C, 0x010A9AF4);
+const DWORD FN_SeqStart = scc::VA(0x00AD1819, 0x00AD1F31);
+const DWORD FN_FNameCtor = scc::VA(0x00458F10, 0x004596CE);
 constexpr DWORD SEQ_Name = 0x40;
 constexpr DWORD SEQ_State = 0xD0;
-constexpr DWORD VT_SEQSequence = 0x011475CC;
-constexpr DWORD VA_SeqObjects = 0x0148C474;  // TArray<SEQ object*>: data, count
+const DWORD VT_SEQSequence = scc::VA(0x011475CC, 0x0114759C);
+const DWORD VA_SeqObjects = scc::VA(0x0148C474, 0x0148D574);  // TArray<SEQ object*>: data, count
 
 char g_dir[MAX_PATH];
 char g_ini[MAX_PATH];
@@ -192,7 +199,7 @@ void Track(BYTE* seq, int idx) {
 
 // The level's game time (LevelInfo TimeSeconds, the same on both co-op PCs) and identity, read through
 // GetEchelonLevelInfo 0x5817C7 -> +0x130 LevelInfo -> +0x688. g_levelOk: that accessor has the expected bytes.
-constexpr DWORD FN_LevelInfo = 0x005817C7;
+const DWORD FN_LevelInfo = scc::VA(0x005817C7, 0x00581D3F);
 constexpr DWORD ELI_LevelInfo = 0x130;
 constexpr DWORD LI_TimeSeconds = 0x688;
 bool g_levelOk = false;
@@ -419,7 +426,8 @@ enum { P_FindMarkTarget, P_TryMark, P_CanExecute, P_IsExecuteAvailable, P_Execut
 void* g_orig[P_COUNT];  // trampolines into the vanilla code
 
 // The FlashHudMarkerManager code (per rendered frame, this PC only). Its calls never scan.
-constexpr DWORD HUD_MarkersBegin = 0x00D96000, HUD_MarkersEnd = 0x00D99000;
+// Ubisoft Connect: the same code 0x15F lower (its MaxMarks / IsExecuteAvailable calls all moved by -0x15F).
+const DWORD HUD_MarkersBegin = scc::VA(0x00D96000, 0x00D95EA1), HUD_MarkersEnd = scc::VA(0x00D99000, 0x00D98EA1);
 bool FromHud(void* ret) {
     DWORD from = reinterpret_cast<DWORD>(ret);
     return from >= HUD_MarkersBegin && from < HUD_MarkersEnd;
@@ -460,7 +468,8 @@ int __fastcall Gate_CanMark(void* self, void* edx, void* pawn, int force, int* r
 using InitFn = void(__fastcall*)(void*, void*, void*, void*);
 using RetriStartFn = void(__fastcall*)(void*, void*, int, DWORD);
 using RetriStopFn = void(__fastcall*)(void*, void*);
-constexpr DWORD FN_Init = 0x00775405, FN_RetriStart = 0x0077524E, FN_RetriStop = 0x00775D72;
+const DWORD FN_Init = scc::VA(0x00775405, 0x00775759), FN_RetriStart = scc::VA(0x0077524E, 0x007755A2),
+            FN_RetriStop = scc::VA(0x00775D72, 0x007760C6);
 
 void __fastcall Track_Init(void* self, void* edx, void* controller, void* pawn) {
     SetRetribution(self, false, "manager re-initialised");
@@ -480,7 +489,7 @@ void __fastcall Track_RetriStop(void* self, void* edx) {
 // 0x776167, thiscall(float dt), ret 4; called from the controller tick 0x575B97, so at the same sim point on
 // both co-op PCs) clears them with ClearAllMarks (0x7759DD, thiscall, no args; also slot +0x110) when the
 // manager is blocked even for scripted marks. Retribution's own Stop already clears them.
-constexpr DWORD FN_Tick = 0x00776167, FN_ClearAllMarks = 0x007759DD;
+const DWORD FN_Tick = scc::VA(0x00776167, 0x007764BB), FN_ClearAllMarks = scc::VA(0x007759DD, 0x00775D31);
 constexpr DWORD MM_MarkCount = 0x30;
 bool g_tickOn = false;
 using TickFn = void(__fastcall*)(void*, void*, float);
@@ -507,7 +516,7 @@ void __fastcall Track_Tick(void* self, void* edx, float dt) {
 // chevrons; they come back on their own when a sequence or retribution allows M&E. Every other caller
 // (CanMark's free-slot check, script jobs) still gets the real value. The vanilla function 0x49B211 is
 // shared with the UEMarkManager vtable, so only the slot is changed, never the entry.
-constexpr DWORD FN_MaxMarks = 0x0049B211;
+const DWORD FN_MaxMarks = scc::VA(0x0049B211, 0x0049B5CC);
 bool g_hideCounters = true;
 bool g_lastHidden = false;  // for logging transitions
 using MaxMarksFn = int(__fastcall*)(void*, void*);
@@ -534,7 +543,8 @@ struct SlotHook {
 SlotHook g_slotHooks[] = {
     {"Init", 0x068, FN_Init, "8B 44 24 04 56 8B F1 8B 4C 24 0C 89 8E B8 00 00 00", (void*)&Track_Init, nullptr},
     {"StartRetribution", 0x100, FN_RetriStart, "53 56 57 33 FF 39 7C 24 10 8B", (void*)&Track_RetriStart, nullptr},
-    {"StopRetribution", 0x104, FN_RetriStop, "F3 0F 10 05 50 91 00 01 56 8B", (void*)&Track_RetriStop, nullptr},
+    {"StopRetribution", 0x104, FN_RetriStop, ByBuild("F3 0F 10 05 50 91 00 01 56 8B", "F3 0F 10 05 98 91 00 01 56 8B"),
+     (void*)&Track_RetriStop, nullptr},
     {"MaxMarks (HUD counters)", 0x078, FN_MaxMarks, "8B 41 40 03 41 3C C3", (void*)&Gate_MaxMarks, &g_hideCounters},
     {"Tick (leftover marks)", 0x06C, FN_Tick, "55 8B EC 83 EC 14 53 56 8B D9 F6 43 54 01", (void*)&Track_Tick, &g_tickOn},
 };
@@ -549,15 +559,16 @@ struct Patch {
     BYTE jmp[5];       // jmp gate, written over the vanilla entry
 };
 
+// The entry bytes (and so the prologues) are the same on both builds.
 Patch g_patches[P_COUNT] = {
-    {"FindMarkTarget", 0x070, 0x007763A0, "55 8B EC 83 E4 F0 81 EC", 6, (void*)&Gate_FindMarkTarget},
-    {"TryMark", 0x074, 0x007742AD, "53 55 56 8B F1 33 ED F6 86 CC 00 00 00 08", 5, (void*)&Gate_TryMark},
-    {"CanExecute", 0x0A0, 0x0077422A, "F6 81 C0 00 00 00 20 75 07 33 C0 39 41 5C", 7, (void*)&Gate_CanExecute},
-    {"IsExecuteAvailable", 0x0B0, 0x0077423E, "56 8B F1 57 8D BE B8 00 00 00 8B 0F E8", 10,
+    {"FindMarkTarget", 0x070, scc::VA(0x007763A0, 0x007766F4), "55 8B EC 83 E4 F0 81 EC", 6, (void*)&Gate_FindMarkTarget},
+    {"TryMark", 0x074, scc::VA(0x007742AD, 0x00774601), "53 55 56 8B F1 33 ED F6 86 CC 00 00 00 08", 5, (void*)&Gate_TryMark},
+    {"CanExecute", 0x0A0, scc::VA(0x0077422A, 0x0077457E), "F6 81 C0 00 00 00 20 75 07 33 C0 39 41 5C", 7, (void*)&Gate_CanExecute},
+    {"IsExecuteAvailable", 0x0B0, scc::VA(0x0077423E, 0x00774592), "56 8B F1 57 8D BE B8 00 00 00 8B 0F E8", 10,
      (void*)&Gate_IsExecuteAvailable},
-    {"Execute", 0x0C4, 0x007777BA, "55 8B EC 83 EC 24 56 8B F1 8B 06 FF 90 CC 00 00 00", 6, (void*)&Gate_Execute},
-    {"AddMark", 0x128, 0x00777252, "55 8B EC 83 EC 0C 53 8B 5D 08 56 8B F1 8B 06 57", 6, (void*)&Gate_AddMark},
-    {"CanMark", 0x12C, 0x007747C0, "55 8B EC 53 56 57 8B 7D 10 85 FF 8B F1 74 03 83 27 00", 5, (void*)&Gate_CanMark},
+    {"Execute", 0x0C4, scc::VA(0x007777BA, 0x00777B0E), "55 8B EC 83 EC 24 56 8B F1 8B 06 FF 90 CC 00 00 00", 6, (void*)&Gate_Execute},
+    {"AddMark", 0x128, scc::VA(0x00777252, 0x007775A6), "55 8B EC 83 EC 0C 53 8B 5D 08 56 8B F1 8B 06 57", 6, (void*)&Gate_AddMark},
+    {"CanMark", 0x12C, scc::VA(0x007747C0, 0x00774B14), "55 8B EC 53 56 57 8B 7D 10 85 FF 8B F1 74 03 83 27 00", 5, (void*)&Gate_CanMark},
 };
 
 DWORD* Slot(const Patch& p) { return reinterpret_cast<DWORD*>(VT_PLMarkManager + p.slot); }
@@ -633,6 +644,10 @@ DWORD WINAPI Watchdog(LPVOID) {
 }
 
 bool CheckGame() {
+    if (scc::GameBuild() == scc::BUILD_UNKNOWN) {
+        Log("Not available on this Conviction_game.exe build (%s)", scc::BuildName(scc::GameBuild()));
+        return false;
+    }
     if (GetModuleHandleA(nullptr) != reinterpret_cast<HMODULE>(0x400000)) return false;
     // RTTI complete object locator just before the vtable -> type descriptor ".?AVUEPLMarkManager@@"
     __try {
@@ -742,7 +757,8 @@ void Activate() {
         return;
     }
     g_activated = 1;
-    g_levelOk = CheckBytes(FN_LevelInfo, "E8 69 0F 01 00 85 C0 74 07 8B 80 B8 11 00 00 C3");
+    g_levelOk = CheckBytes(FN_LevelInfo, ByBuild("E8 69 0F 01 00 85 C0 74 07 8B 80 B8 11 00 00 C3",
+                                                 "E8 65 0F 01 00 85 C0 74 07 8B 80 B8 11 00 00 C3"));
     if (!g_levelOk) Log("GetEchelonLevelInfo has unexpected bytes; the sequence scan runs on every check");
     ApplyOptions();
     int n = Enforce(true);
@@ -796,6 +812,7 @@ BOOL APIENTRY DllMain(HMODULE mod, DWORD reason, LPVOID) {
     bool on;
     ReadSettings(&on);
     LogSettings("ConvictionNoMarkExecute loaded", on);
+    Log("Game build: %s", scc::BuildName(scc::GameBuild()));
     if (on) Activate();
     return TRUE;
 }
