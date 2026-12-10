@@ -64,7 +64,7 @@ namespace {
 // scc::VA(retail 1.04, Ubisoft Connect 2015): the running build's address, 0 on any other build.
 // ByBuild: the same for expected bytes that differ between the builds (absolute addresses inside them).
 const char* ByBuild(const char* retail, const char* ubi) {
-    return scc::GameBuild() == scc::BUILD_UBI2015 ? ubi : retail;
+    return scc::UbiLayout() ? ubi : retail;
 }
 
 const DWORD VT_PLMarkManager = scc::VA(0x010A9A9C, 0x010A9AF4);
@@ -91,6 +91,7 @@ size_t ParseHex(const char* hex, BYTE* out, size_t max) {
 }
 
 bool CheckBytes(DWORD va, const char* hex) {
+    hex = scc::SteamPattern(va, hex);
     BYTE want[64];
     size_t n = ParseHex(hex, want, sizeof(want));
     __try {
